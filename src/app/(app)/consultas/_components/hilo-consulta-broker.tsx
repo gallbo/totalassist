@@ -2,18 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { TextoConLinks } from "@/components/consultas/texto-con-links";
-import {
-  CheckCircle2,
-  RefreshCw,
-  ShieldCheck,
-  User,
-  XCircle,
-} from "lucide-react";
+import { CheckCircle2, RefreshCw, ShieldCheck, User } from "lucide-react";
 import {
   LABEL_ESTATUS,
   LABEL_TIPO_OPINION,
   agregarMensajeBrokerClient,
-  cerrarConsultaBrokerClient,
   marcarLeidosBrokerClient,
   obtenerConsultaBrokerClient,
   type ConsultaDetalle,
@@ -23,7 +16,6 @@ import { cn } from "@/lib/utils";
 import { toast } from "@/lib/toast";
 import { AdjuntosComposer } from "@/components/consultas/adjuntos-composer";
 import { AdjuntosMensaje } from "@/components/consultas/adjuntos-mensaje";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 const MAX_CARACTERES = 250;
 
@@ -32,6 +24,8 @@ const MAX_CARACTERES = 250;
  *
  * Al montar marca los mensajes del admin como leídos (fire-and-forget).
  * Cada respuesta hace POST /mensajes y agrega el resultado al hilo.
+ * El broker ya no puede cerrar la consulta (nov-2026): solo la cierra
+ * el especialista desde la app de Consultas.
  */
 export function HiloConsultaBroker({
   consultaInicial,
@@ -45,20 +39,8 @@ export function HiloConsultaBroker({
   const [enviando, setEnviando] = useState(false);
   const [composerKey, setComposerKey] = useState(0);
   const [refrescando, setRefrescando] = useState(false);
-  const [confirmarCerrar, setConfirmarCerrar] = useState(false);
 
   const cerrada = consulta.estatus === "cerrada";
-
-  const ejecutarCerrar = async () => {
-    setConfirmarCerrar(false);
-    try {
-      const actualizada = await cerrarConsultaBrokerClient(consulta.id);
-      setConsulta(actualizada);
-      toast.success("Consulta cerrada.");
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "No pudimos cerrar.");
-    }
-  };
 
   const refrescar = async () => {
     if (refrescando) return;
@@ -206,15 +188,7 @@ export function HiloConsultaBroker({
               setDuracionesMs(dur);
             }}
           />
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={() => setConfirmarCerrar(true)}
-              className="flex items-center gap-2 rounded-full border border-red-300 bg-white px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
-            >
-              <XCircle className="h-4 w-4" aria-hidden="true" />
-              Cerrar consulta
-            </button>
+          <div className="flex flex-wrap items-center justify-end gap-2">
             <button
               type="button"
               onClick={enviar}
@@ -226,17 +200,6 @@ export function HiloConsultaBroker({
           </div>
         </div>
       )}
-
-      <ConfirmDialog
-        open={confirmarCerrar}
-        title="¿Cerrar esta consulta?"
-        description="Ya no podrás enviar más mensajes en este hilo. Si más adelante tienes una duda relacionada, tendrás que crear una nueva consulta."
-        confirmLabel="Cerrar consulta"
-        cancelLabel="Cancelar"
-        destructive
-        onConfirm={ejecutarCerrar}
-        onCancel={() => setConfirmarCerrar(false)}
-      />
     </article>
   );
 }

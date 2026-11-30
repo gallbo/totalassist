@@ -184,17 +184,6 @@ export async function marcarLeidosBrokerClient(
   });
 }
 
-export async function cerrarConsultaBrokerClient(
-  consultaId: number,
-): Promise<ConsultaDetalle> {
-  const j = await apiClient<{ data: ConsultaDetalle }>(
-    `/api/brokers/consultas/${consultaId}/cerrar`,
-    { method: "POST" },
-    "cerrar consulta",
-  );
-  return j.data;
-}
-
 // -- Admin (client) --
 
 export async function obtenerConsultaAdminClient(
