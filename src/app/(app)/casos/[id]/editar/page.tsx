@@ -34,7 +34,7 @@ export default async function EditarCasoPage({
 
   const token = await getServerAccessToken();
   if (!token) {
-    redirect("/login");
+    redirect("/login?expirada=1");
   }
 
   let datos: Datos;
@@ -58,7 +58,7 @@ export default async function EditarCasoPage({
     };
   } catch (error) {
     if (error instanceof ApiError) {
-      if (error.status === 401) redirect("/login");
+      if (error.status === 401) redirect("/login?expirada=1");
       if (error.status === 404) notFound();
       datos = { ok: false, status: error.status };
     } else {

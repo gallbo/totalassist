@@ -32,7 +32,7 @@ type Datos =
 export default async function NuevoCasoPage() {
   const token = await getServerAccessToken();
   if (!token) {
-    redirect("/login");
+    redirect("/login?expirada=1");
   }
 
   const config = await brokerApi.getConfig(token).catch(() => null);
@@ -92,7 +92,7 @@ export default async function NuevoCasoPage() {
     };
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
-      redirect("/login");
+      redirect("/login?expirada=1");
     }
     datos = { ok: false };
   }

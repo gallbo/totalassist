@@ -16,7 +16,7 @@ type Datos =
 export default async function PaquetesPage() {
   const token = await getServerAccessToken();
   if (!token) {
-    redirect("/login");
+    redirect("/login?expirada=1");
   }
 
   let datos: Datos;
@@ -28,7 +28,7 @@ export default async function PaquetesPage() {
     datos = { ok: true, paquetes, catalogo };
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
-      redirect("/login");
+      redirect("/login?expirada=1");
     }
     datos = { ok: false };
   }

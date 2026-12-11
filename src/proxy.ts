@@ -86,7 +86,11 @@ export default auth((req) => {
   // Con la sesion expirada (cookie presente pero refresh fallido) hay que
   // dejar ver el login: si lo mandaramos a su home, el bloque de arriba lo
   // regresaria al login y se forma un loop (ERR_TOO_MANY_REDIRECTS).
-  if (isAuthenticated && isPublicRoute && !sesionExpirada) {
+  // `?expirada=1` lo pone la página que recibió 401 de Skipper (token
+  // revocado: colaborador desactivado, cambio de contraseña…). La cookie sigue
+  // viva, así que regresarlo a su home formaría un ciclo login ↔ dashboard.
+  const vieneExpirada = req.nextUrl.searchParams.get("expirada") === "1";
+  if (isAuthenticated && isPublicRoute && !sesionExpirada && !vieneExpirada) {
     // Ya autenticado en un login: mandarlo a su home SOLO si su rol
     // realmente pertenece a esa familia. Si no coincide (ej. un broker
     // que abre /adminConsultas/login queriendo hacer login como admin,

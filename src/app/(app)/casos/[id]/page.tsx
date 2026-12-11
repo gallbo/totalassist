@@ -20,7 +20,7 @@ export default async function CasoDetallePage({
 
   const token = await getServerAccessToken();
   if (!token) {
-    redirect("/login");
+    redirect("/login?expirada=1");
   }
 
   let caso: CasoDetalle | null = null;
@@ -37,7 +37,7 @@ export default async function CasoDetallePage({
     anteriores = cuestionario?.anterior ?? [];
   } catch (error) {
     if (error instanceof ApiError) {
-      if (error.status === 401) redirect("/login");
+      if (error.status === 401) redirect("/login?expirada=1");
       if (error.status === 404) notFound();
     }
   }

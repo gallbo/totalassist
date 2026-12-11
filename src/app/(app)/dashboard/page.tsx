@@ -37,7 +37,7 @@ import { RegistroCasosChart } from "./_components/registro-casos-chart";
 export default async function DashboardPage() {
   const token = await getServerAccessToken();
   if (!token) {
-    redirect("/login");
+    redirect("/login?expirada=1");
   }
 
   let data: DashboardData | null = null;
@@ -67,7 +67,7 @@ export default async function DashboardPage() {
     ultimosCasos = casosResp.data ?? [];
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
-      redirect("/login");
+      redirect("/login?expirada=1");
     }
   }
 

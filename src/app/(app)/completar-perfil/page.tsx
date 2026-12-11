@@ -7,7 +7,7 @@ import { CompletarPerfilForm } from "./_components/completar-perfil-form";
 /** Para quien entró sin haber capturado domicilio y RFC (migración 144). */
 export default async function CompletarPerfilPage() {
   const token = await getServerAccessToken();
-  if (!token) redirect("/login");
+  if (!token) redirect("/login?expirada=1");
   const perfil = await brokerApi.getPerfil(token).catch(() => null);
   if (perfil?.perfil_completo) redirect("/dashboard");
   const dir =

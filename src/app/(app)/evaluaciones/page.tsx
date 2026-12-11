@@ -18,7 +18,7 @@ export default async function EvaluacionesPage({ searchParams }: Props) {
 
   const token = await getServerAccessToken();
   if (!token) {
-    redirect("/login");
+    redirect("/login?expirada=1");
   }
 
   let lista: FeedbackLista | null = null;
@@ -26,7 +26,7 @@ export default async function EvaluacionesPage({ searchParams }: Props) {
     lista = await brokerApi.getFeedbackLista(token, { page, per_page: 20 });
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
-      redirect("/login");
+      redirect("/login?expirada=1");
     }
   }
 

@@ -22,7 +22,7 @@ async function cargarPerfil(
 
 export default async function PerfilPage() {
   const token = await getServerAccessToken();
-  if (!token) redirect("/login");
+  if (!token) redirect("/login?expirada=1");
 
   const [perfil, feedback] = await Promise.all([
     cargarPerfil(token),
@@ -32,7 +32,7 @@ export default async function PerfilPage() {
     })),
   ]);
 
-  if (perfil === "auth") redirect("/login");
+  if (perfil === "auth") redirect("/login?expirada=1");
 
   if (perfil === "error") {
     return (

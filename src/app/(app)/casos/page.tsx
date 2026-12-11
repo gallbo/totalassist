@@ -18,7 +18,7 @@ export default async function CasosPage({
 }) {
   const token = await getServerAccessToken();
   if (!token) {
-    redirect("/login");
+    redirect("/login?expirada=1");
   }
 
   const params = await searchParams;
@@ -49,7 +49,7 @@ export default async function CasosPage({
     }
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
-      redirect("/login");
+      redirect("/login?expirada=1");
     }
   }
 
