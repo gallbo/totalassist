@@ -47,6 +47,10 @@ type Props = {
   // en rojo y agregamos texto de error. Al adjuntar un archivo, el padre
   // limpia el índice del set.
   indicesSinArchivo?: Set<number>;
+  // Gastos Médicos Mayores (Skipper mig 154): una sola póliza y sin número
+  // (se captura en la Sección I del cuestionario).
+  unaSola?: boolean;
+  sinNumero?: boolean;
 };
 
 const TAMANO_MAX = 10 * 1024 * 1024;
@@ -61,6 +65,8 @@ export function PolizasFields({
   onFileChange,
   archivoActualPorId,
   indicesSinArchivo,
+  unaSola = false,
+  sinNumero = false,
 }: Props) {
   const { errors } = useFormState({ control, name: "polizas" });
   const polizasErrors = errors.polizas;
@@ -82,9 +88,9 @@ export function PolizasFields({
           >
             <div className="mb-3 flex items-center justify-between">
               <span className="text-brand-navy text-sm font-semibold">
-                Póliza {i + 1}
+                {unaSola ? "Póliza" : `Póliza ${i + 1}`}
               </span>
-              {fields.length > 1 && (
+              {fields.length > 1 && !unaSola && (
                 <button
                   type="button"
                   onClick={() => onRemove(i)}
@@ -97,12 +103,14 @@ export function PolizasFields({
             </div>
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <Field
-                label="Número de póliza *"
-                error={err?.numero_poliza?.message}
-              >
-                <Input {...register(`polizas.${i}.numero_poliza`)} />
-              </Field>
+              {sinNumero ? null : (
+                <Field
+                  label="Número de póliza *"
+                  error={err?.numero_poliza?.message}
+                >
+                  <Input {...register(`polizas.${i}.numero_poliza`)} />
+                </Field>
+              )}
               <Field label="Moneda">
                 <Input {...register(`polizas.${i}.moneda`)} />
               </Field>
@@ -197,15 +205,17 @@ export function PolizasFields({
         );
       })}
 
-      <BrandButton
-        type="button"
-        tone="secondary"
-        className="w-full sm:w-auto sm:self-start"
-        onClick={onAppend}
-      >
-        <Plus className="mr-1 h-4 w-4" />
-        Agregar póliza
-      </BrandButton>
+      {unaSola ? null : (
+        <BrandButton
+          type="button"
+          tone="secondary"
+          className="w-full sm:w-auto sm:self-start"
+          onClick={onAppend}
+        >
+          <Plus className="mr-1 h-4 w-4" />
+          Agregar póliza
+        </BrandButton>
+      )}
     </div>
   );
 }

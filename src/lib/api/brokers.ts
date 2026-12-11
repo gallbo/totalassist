@@ -193,7 +193,8 @@ export type CasoPoliza = {
 // identifica una póliza existente para conservarla (y su archivo).
 export type PolizaInput = {
   id?: number;
-  numero_poliza: string;
+  // Null en Gastos Médicos Mayores: va en la Sección I (Skipper mig 154).
+  numero_poliza: string | null;
   moneda?: string | null;
   fecha_expedicion?: string | null;
   vigencia_inicio?: string | null;
@@ -402,7 +403,9 @@ export type CuestionarioTipoPregunta =
   | "hora"
   | "aceptacion"
   | "telefono"
-  | "correo";
+  | "correo"
+  // Skipper, migración 154: 18 dígitos.
+  | "clabe";
 
 export type CuestionarioPregunta = {
   pregunta_id: number;

@@ -31,7 +31,11 @@ import {
   type ErroresCuestionario,
   type RespuestasCuestionario,
 } from "../../../_components/cuestionario-secciones";
-import { nuevoCasoSchema, type NuevoCasoSchema } from "../../../nuevo/_schema";
+import {
+  nuevoCasoSchema,
+  TIPO_SEGURO_GMM,
+  type NuevoCasoSchema,
+} from "../../../nuevo/_schema";
 import {
   AseguradosFields,
   aseguradosAForm,
@@ -118,6 +122,10 @@ export function EditarCasoCliente({
 
   const tipoSeguroId = watch("tipo_seguro_id");
   const esAuto = Number(tipoSeguroId) === 1;
+  // Gastos Médicos Mayores (Skipper mig 154): el titular y el número de
+  // póliza se editan en la Sección I del cuestionario; sin Asegurados ni
+  // Beneficiarios (los de casos anteriores se conservan sin tocarlos).
+  const esGmm = Number(tipoSeguroId) === TIPO_SEGURO_GMM;
   const beneficiarios = useFieldArray({ control, name: "beneficiarios" });
   const polizas = useFieldArray({ control, name: "polizas", keyName: "_key" });
 
@@ -203,14 +211,18 @@ export function EditarCasoCliente({
         fecha_siniestro: data.fecha_siniestro || null,
         polizas: data.polizas.map((p) => ({
           ...(p.id ? { id: p.id } : {}),
-          numero_poliza: p.numero_poliza,
+          numero_poliza: p.numero_poliza || null,
           moneda: p.moneda || null,
           fecha_expedicion: p.fecha_expedicion || null,
           vigencia_inicio: p.vigencia_inicio || null,
           vigencia_fin: p.vigencia_fin || null,
         })),
-        asegurados: normalizarAsegurados(data.asegurados),
-        beneficiarios: data.beneficiarios ?? [],
+        ...(esGmm
+          ? {}
+          : {
+              asegurados: normalizarAsegurados(data.asegurados),
+              beneficiarios: data.beneficiarios ?? [],
+            }),
       });
 
       if (!result.ok) {
@@ -227,7 +239,7 @@ export function EditarCasoCliente({
       await Promise.all(
         archivosPolizaEdit.map((item) => {
           if (!item.file) return Promise.resolve();
-          const polizaId = item.existenteId ?? idPorNumero.get(item.numero);
+          const polizaId = item.existenteId ?? idPorNumero.get(item.numero ?? null);
           if (!polizaId) return Promise.resolve();
           const fd = new FormData();
           fd.append("archivo", item.file);
@@ -338,10 +350,17 @@ export function EditarCasoCliente({
           />
         </div>
         <div className="border-t border-neutral-100 pt-4">
-          <p className="mb-3 text-xs text-neutral-500">
-            Un caso es de un solo tipo de seguro, pero puede tener varias
-            pólizas del mismo siniestro. Agrega todas las que apliquen.
-          </p>
+          {esGmm ? (
+            <p className="mb-3 text-xs text-neutral-500">
+              En Gastos Médicos Mayores el número de póliza se captura en la
+              Sección I del cuestionario.
+            </p>
+          ) : (
+            <p className="mb-3 text-xs text-neutral-500">
+              Un caso es de un solo tipo de seguro, pero puede tener varias
+              pólizas del mismo siniestro. Agrega todas las que apliquen.
+            </p>
+          )}
           <PolizasFields
             control={control}
             register={register}
@@ -353,6 +372,8 @@ export function EditarCasoCliente({
               setPolizaFiles((prev) => ({ ...prev, [key]: file }))
             }
             archivoActualPorId={archivoActualPorId}
+            unaSola={esGmm && polizas.fields.length <= 1}
+            sinNumero={esGmm}
           />
         </div>
       </AccordionSection>
@@ -404,93 +425,97 @@ export function EditarCasoCliente({
         />
       </AccordionSection>
 
-      {/* ── 3. Asegurados ── */}
-      <AccordionSection
-        titulo="Asegurados"
-        descripcion="A nombre de quién está la póliza, con sus direcciones y contactos"
-        obligatorio
-        abiertoInicial
-        forzarAbierto={intentoEnviar && errorAsegurado}
-        conError={errorAsegurado}
-      >
-        <AseguradosFields
-          control={control}
-          register={register}
-          estados={estados}
-          esAuto={esAuto}
-        />
-      </AccordionSection>
-
-      {/* ── 6. Beneficiarios ── */}
-      <AccordionSection
-        titulo="Beneficiarios"
-        descripcion="Beneficiarios de la póliza"
-        obligatorio={false}
-        abiertoInicial={caso.beneficiarios.length > 0}
-      >
-        <div className="flex flex-col gap-3">
-          {beneficiarios.fields.map((f, i) => (
-            <div
-              key={f.id}
-              // En celular: recuadro con título y botón de quitar arriba.
-              className="grid grid-cols-1 gap-3 rounded-lg border border-neutral-200 bg-neutral-50/60 p-3 md:grid-cols-[1fr_1fr_120px_auto] md:rounded-none md:border-0 md:bg-transparent md:p-0"
-            >
-              <div className="flex items-center justify-between md:hidden">
-                <span className="text-sm font-semibold text-neutral-700">
-                  Beneficiario {i + 1}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => beneficiarios.remove(i)}
-                  className="text-neutral-500 hover:text-red-600"
-                  aria-label={`Eliminar beneficiario ${i + 1}`}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </div>
-              <Input
-                placeholder="Nombre"
-                {...register(`beneficiarios.${i}.nombre`)}
-              />
-              <Input
-                placeholder="Parentesco"
-                {...register(`beneficiarios.${i}.parentesco`)}
-              />
-              <Input
-                placeholder="% participación"
-                type="number"
-                min="0"
-                max="100"
-                step="0.01"
-                {...register(`beneficiarios.${i}.porcentaje`)}
-              />
-              <button
-                type="button"
-                onClick={() => beneficiarios.remove(i)}
-                className="bg-brand-navy hover:bg-brand-navy-hover hidden h-10 w-10 items-center justify-center self-end rounded-full text-white md:flex"
-                aria-label="Eliminar beneficiario"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-          ))}
-          <BrandButton
-            type="button"
-            onClick={() =>
-              beneficiarios.append({
-                nombre: "",
-                parentesco: "",
-                porcentaje: null,
-              })
-            }
-            tone="secondary"
-            className="w-full sm:w-auto sm:self-start"
+      {esGmm ? null : (
+        <>
+          {/* ── 3. Asegurados ── */}
+          <AccordionSection
+            titulo="Asegurados"
+            descripcion="A nombre de quién está la póliza, con sus direcciones y contactos"
+            obligatorio
+            abiertoInicial
+            forzarAbierto={intentoEnviar && errorAsegurado}
+            conError={errorAsegurado}
           >
-            <Plus className="mr-1 h-4 w-4" />
-            Agregar beneficiario
-          </BrandButton>
-        </div>
-      </AccordionSection>
+            <AseguradosFields
+              control={control}
+              register={register}
+              estados={estados}
+              esAuto={esAuto}
+            />
+          </AccordionSection>
+
+          {/* ── 6. Beneficiarios ── */}
+          <AccordionSection
+            titulo="Beneficiarios"
+            descripcion="Beneficiarios de la póliza"
+            obligatorio={false}
+            abiertoInicial={caso.beneficiarios.length > 0}
+          >
+            <div className="flex flex-col gap-3">
+              {beneficiarios.fields.map((f, i) => (
+                <div
+                  key={f.id}
+                  // En celular: recuadro con título y botón de quitar arriba.
+                  className="grid grid-cols-1 gap-3 rounded-lg border border-neutral-200 bg-neutral-50/60 p-3 md:grid-cols-[1fr_1fr_120px_auto] md:rounded-none md:border-0 md:bg-transparent md:p-0"
+                >
+                  <div className="flex items-center justify-between md:hidden">
+                    <span className="text-sm font-semibold text-neutral-700">
+                      Beneficiario {i + 1}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => beneficiarios.remove(i)}
+                      className="text-neutral-500 hover:text-red-600"
+                      aria-label={`Eliminar beneficiario ${i + 1}`}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                  <Input
+                    placeholder="Nombre"
+                    {...register(`beneficiarios.${i}.nombre`)}
+                  />
+                  <Input
+                    placeholder="Parentesco"
+                    {...register(`beneficiarios.${i}.parentesco`)}
+                  />
+                  <Input
+                    placeholder="% participación"
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="0.01"
+                    {...register(`beneficiarios.${i}.porcentaje`)}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => beneficiarios.remove(i)}
+                    className="bg-brand-navy hover:bg-brand-navy-hover hidden h-10 w-10 items-center justify-center self-end rounded-full text-white md:flex"
+                    aria-label="Eliminar beneficiario"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              ))}
+              <BrandButton
+                type="button"
+                onClick={() =>
+                  beneficiarios.append({
+                    nombre: "",
+                    parentesco: "",
+                    porcentaje: null,
+                  })
+                }
+                tone="secondary"
+                className="w-full sm:w-auto sm:self-start"
+              >
+                <Plus className="mr-1 h-4 w-4" />
+                Agregar beneficiario
+              </BrandButton>
+            </div>
+          </AccordionSection>
+        </>
+      )}
 
       <div className="flex flex-col-reverse gap-3 border-t border-neutral-200 pt-6 sm:flex-row sm:flex-wrap sm:justify-end">
         <Button

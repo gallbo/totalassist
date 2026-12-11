@@ -71,6 +71,25 @@ export function validarCuestionario(
           : "Este campo es obligatorio.";
     }
   }
+  // Formato de lo que sí se contestó, aunque sea opcional (mig 154).
+  for (const p of preguntas) {
+    const valor = respuestas[p.pregunta_id]?.trim();
+    if (!valor || errores[String(p.pregunta_id)]) continue;
+    if (!debeMostrarPregunta(p, respuestas, preguntas)) continue;
+    if (p.tipo === "clabe" && !/^\d{18}$/.test(valor.replace(/\s+/g, ""))) {
+      errores[String(p.pregunta_id)] = "La CLABE debe tener 18 dígitos.";
+    } else if (
+      p.tipo === "correo" &&
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valor)
+    ) {
+      errores[String(p.pregunta_id)] = "Escribe un correo válido.";
+    } else if (
+      p.tipo === "telefono" &&
+      !/^\d{10}$/.test(valor.replace(/[\s-]/g, ""))
+    ) {
+      errores[String(p.pregunta_id)] = "Debe tener exactamente 10 dígitos.";
+    }
+  }
   return errores;
 }
 
@@ -315,7 +334,14 @@ export function PreguntaControl({
               ? "tel"
               : "text"
         }
-        inputMode={pregunta.tipo === "telefono" ? "tel" : undefined}
+        inputMode={
+          pregunta.tipo === "telefono"
+            ? "tel"
+            : pregunta.tipo === "clabe"
+              ? "numeric"
+              : undefined
+        }
+        maxLength={pregunta.tipo === "clabe" ? 18 : undefined}
         placeholder="Tu respuesta"
         value={valor}
         disabled={disabled}

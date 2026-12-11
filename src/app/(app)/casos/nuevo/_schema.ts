@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+/** Gastos Médicos Mayores (TiposSeguro 2 en Skipper). */
+export const TIPO_SEGURO_GMM = 2;
+
 /**
  * Teléfono México — exactamente 10 dígitos (sin lada de país, espacios ni
  * guiones). Se acepta vacío/null porque el campo suele ser opcional; solo
@@ -33,11 +36,8 @@ const direccionSchema = z.object({
 const polizaSchema = z.object({
   // Solo en edición: identifica una póliza existente para conservarla.
   id: z.number().optional(),
-  numero_poliza: z
-    .string()
-    .trim()
-    .min(1, "Captura el número de póliza.")
-    .max(120, "Máximo 120 caracteres."),
+  // Obligatorio salvo en Gastos Médicos Mayores (se valida abajo, mig 154).
+  numero_poliza: z.string().trim().max(120, "Máximo 120 caracteres.").nullish(),
   moneda: z.string().nullish(),
   fecha_expedicion: z.string().nullish(),
   vigencia_inicio: z.string().nullish(),
@@ -100,12 +100,45 @@ export const nuevoCasoSchema = z
     // Pólizas del caso (1:N): un solo tipo de seguro, varias pólizas del mismo
     // siniestro. Al menos una.
     polizas: z.array(polizaSchema).min(1, "Agrega al menos una póliza."),
-    asegurados: z
-      .array(aseguradoSchema)
-      .min(1, "Agrega al menos un asegurado."),
+    // Al menos uno salvo en Gastos Médicos Mayores (se valida abajo).
+    asegurados: z.array(aseguradoSchema),
     beneficiarios: z.array(beneficiarioSchema).optional(),
   })
   .superRefine((data, ctx) => {
+    // Gastos Médicos Mayores (Skipper mig 154): sin asegurados, beneficiarios
+    // ni número de póliza aquí; el titular y el número van en la Sección I
+    // del cuestionario.
+    const gmm = Number(data.tipo_seguro_id) === TIPO_SEGURO_GMM;
+    data.polizas.forEach((p, i) => {
+      if (!gmm && !p.numero_poliza?.trim()) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["polizas", i, "numero_poliza"],
+          message: "Captura el número de póliza.",
+        });
+      }
+    });
+    data.polizas.forEach((p, i) => {
+      if (
+        p.vigencia_inicio &&
+        p.vigencia_fin &&
+        p.vigencia_fin < p.vigencia_inicio
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["polizas", i, "vigencia_fin"],
+          message: "El fin de vigencia no puede ser anterior al inicio.",
+        });
+      }
+    });
+    if (gmm) return;
+    if (data.asegurados.length === 0) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["asegurados"],
+        message: "Agrega al menos un asegurado.",
+      });
+    }
     data.asegurados.forEach((a, i) => {
       if (a.tipo_persona === "fisica" && !a.nombre?.trim()) {
         ctx.addIssue({
@@ -132,19 +165,6 @@ export const nuevoCasoSchema = z
             message: "Agrega al menos un representante.",
           });
         }
-      }
-    });
-    data.polizas.forEach((p, i) => {
-      if (
-        p.vigencia_inicio &&
-        p.vigencia_fin &&
-        p.vigencia_fin < p.vigencia_inicio
-      ) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["polizas", i, "vigencia_fin"],
-          message: "El fin de vigencia no puede ser anterior al inicio.",
-        });
       }
     });
 

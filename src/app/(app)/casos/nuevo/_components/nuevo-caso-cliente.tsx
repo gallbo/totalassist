@@ -31,7 +31,11 @@ import {
   type ErroresCuestionario,
   type RespuestasCuestionario,
 } from "../../_components/cuestionario-secciones";
-import { nuevoCasoSchema, type NuevoCasoSchema } from "../_schema";
+import {
+  nuevoCasoSchema,
+  TIPO_SEGURO_GMM,
+  type NuevoCasoSchema,
+} from "../_schema";
 import {
   AseguradosFields,
   aseguradoFisicaVacio,
@@ -125,6 +129,9 @@ export function NuevoCasoCliente({
 
   const tipoSeguroId = watch("tipo_seguro_id");
   const esAuto = Number(tipoSeguroId) === 1;
+  // Gastos Médicos Mayores (Skipper mig 154): una sola póliza sin número, sin
+  // Asegurados ni Beneficiarios (el titular va en la Sección I).
+  const esGmm = Number(tipoSeguroId) === TIPO_SEGURO_GMM;
 
   const beneficiarios = useFieldArray({ control, name: "beneficiarios" });
   // keyName "_key" para no pisar el campo `id` propio de cada póliza.
@@ -166,7 +173,13 @@ export function NuevoCasoCliente({
     // reset() pisa TODO el form con los datos del borrador. Cualquier
     // valor default se pierde — está bien porque queremos exactamente
     // el snapshot guardado.
-    reset(b.datosForm as NuevoCasoSchema);
+    const datos = b.datosForm as NuevoCasoSchema;
+    // Un borrador de GMM no lleva beneficiarios (la fila vacía exigiría nombre).
+    reset(
+      Number(datos.tipo_seguro_id) === TIPO_SEGURO_GMM
+        ? { ...datos, beneficiarios: [] }
+        : datos,
+    );
     setRespuestas(b.respuestasCuestionario ?? {});
     setBorradorPendiente(null);
     toast.success("Borrador restaurado.");
@@ -240,6 +253,16 @@ export function NuevoCasoCliente({
 
   const onCambioTipoSeguro = (nuevoId: number | null) => {
     setValue("tipo_seguro_id", nuevoId as number, { shouldValidate: true });
+    if (nuevoId === TIPO_SEGURO_GMM && polizas.fields.length > 1) {
+      polizas.remove(polizas.fields.map((_, i) => i).slice(1));
+      setPolizasSinArchivo(new Set());
+    }
+    // GMM no lleva beneficiarios: la fila vacía inicial exigiría nombre.
+    if (nuevoId === TIPO_SEGURO_GMM) {
+      beneficiarios.replace([]);
+    } else if (beneficiarios.fields.length === 0) {
+      beneficiarios.replace([{ nombre: "", parentesco: "", porcentaje: null }]);
+    }
     // Cada ramo tiene su propio cuestionario: al cambiar se descartan respuestas.
     setRespuestas({});
     setErroresCuestionario({});
@@ -335,13 +358,14 @@ export function NuevoCasoCliente({
         ...data,
         num_siniestro_poliza: data.num_siniestro_poliza || null,
         polizas: data.polizas.map((p) => ({
-          numero_poliza: p.numero_poliza,
+          numero_poliza: esGmm ? null : p.numero_poliza || null,
           moneda: p.moneda || null,
           fecha_expedicion: p.fecha_expedicion || null,
           vigencia_inicio: p.vigencia_inicio || null,
           vigencia_fin: p.vigencia_fin || null,
         })),
-        asegurados: normalizarAsegurados(data.asegurados),
+        asegurados: esGmm ? [] : normalizarAsegurados(data.asegurados),
+        beneficiarios: esGmm ? [] : data.beneficiarios,
         cuestionario: cuestionarioPayload,
       });
 
@@ -611,10 +635,17 @@ export function NuevoCasoCliente({
             />
           </div>
           <div className="border-t border-neutral-100 pt-4">
-            <p className="mb-3 text-xs text-neutral-500">
-              Un caso es de un solo tipo de seguro, pero puede tener varias
-              pólizas del mismo siniestro. Agrega todas las que apliquen.
-            </p>
+            {esGmm ? (
+              <p className="mb-3 text-xs text-neutral-500">
+                En Gastos Médicos Mayores el caso lleva una sola póliza. El
+                número de póliza se captura en la Sección I del cuestionario.
+              </p>
+            ) : (
+              <p className="mb-3 text-xs text-neutral-500">
+                Un caso es de un solo tipo de seguro, pero puede tener varias
+                pólizas del mismo siniestro. Agrega todas las que apliquen.
+              </p>
+            )}
             <PolizasFields
               control={control}
               register={register}
@@ -643,6 +674,8 @@ export function NuevoCasoCliente({
                 }
               }}
               indicesSinArchivo={polizasSinArchivo}
+              unaSola={esGmm}
+              sinNumero={esGmm}
             />
           </div>
         </AccordionSection>
@@ -701,99 +734,104 @@ export function NuevoCasoCliente({
           )}
         </AccordionSection>
 
-        {/* ── 3. Asegurados ── */}
-        <AccordionSection
-          titulo="Asegurados"
-          descripcion="A nombre de quién está la póliza, con sus direcciones y contactos"
-          obligatorio
-          abiertoInicial
-          forzarAbierto={intentoEnviar && errorAsegurado}
-          conError={errorAsegurado}
-        >
-          <AseguradosFields
-            control={control}
-            register={register}
-            estados={estados}
-            esAuto={esAuto}
-          />
-        </AccordionSection>
-
-        {/* ── 6. Beneficiarios ── */}
-        <AccordionSection
-          titulo="Beneficiarios"
-          descripcion="Beneficiarios de la póliza"
-          obligatorio={false}
-        >
-          {/* Error del array (ej. suma de % no da 100) — se mostraría
-              acá arriba para que el broker lo vea sin buscar. */}
-          {typeof errors.beneficiarios?.message === "string" && (
-            <div className="mb-3 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">
-              {errors.beneficiarios.message}
-            </div>
-          )}
-          <div className="flex flex-col gap-3">
-            {beneficiarios.fields.map((f, i) => (
-              <div
-                key={f.id}
-                // En celular: recuadro con título y botón de quitar arriba.
-                className="grid grid-cols-1 gap-3 rounded-lg border border-neutral-200 bg-neutral-50/60 p-3 md:grid-cols-[1fr_1fr_120px_auto] md:rounded-none md:border-0 md:bg-transparent md:p-0"
-              >
-                <div className="flex items-center justify-between md:hidden">
-                  <span className="text-sm font-semibold text-neutral-700">
-                    Beneficiario {i + 1}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => beneficiarios.remove(i)}
-                    className="text-neutral-500 hover:text-red-600"
-                    aria-label={`Eliminar beneficiario ${i + 1}`}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-                <Input
-                  placeholder="Nombre"
-                  {...register(`beneficiarios.${i}.nombre`)}
-                />
-                <Input
-                  placeholder="Parentesco"
-                  {...register(`beneficiarios.${i}.parentesco`)}
-                />
-                <Input
-                  placeholder="% participación"
-                  type="number"
-                  min="0"
-                  max="100"
-                  step="0.01"
-                  {...register(`beneficiarios.${i}.porcentaje`)}
-                />
-                <button
-                  type="button"
-                  onClick={() => beneficiarios.remove(i)}
-                  className="bg-brand-navy hover:bg-brand-navy-hover hidden h-10 w-10 items-center justify-center self-end rounded-full text-white md:flex"
-                  aria-label="Eliminar beneficiario"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-            ))}
-            <BrandButton
-              type="button"
-              onClick={() =>
-                beneficiarios.append({
-                  nombre: "",
-                  parentesco: "",
-                  porcentaje: null,
-                })
-              }
-              tone="secondary"
-              className="w-full sm:w-auto sm:self-start"
+        {/* Gastos Médicos Mayores: sin Asegurados ni Beneficiarios. */}
+        {esGmm ? null : (
+          <>
+            {/* ── 3. Asegurados ── */}
+            <AccordionSection
+              titulo="Asegurados"
+              descripcion="A nombre de quién está la póliza, con sus direcciones y contactos"
+              obligatorio
+              abiertoInicial
+              forzarAbierto={intentoEnviar && errorAsegurado}
+              conError={errorAsegurado}
             >
-              <Plus className="mr-1 h-4 w-4" />
-              Agregar beneficiario
-            </BrandButton>
-          </div>
-        </AccordionSection>
+              <AseguradosFields
+                control={control}
+                register={register}
+                estados={estados}
+                esAuto={esAuto}
+              />
+            </AccordionSection>
+
+            {/* ── 6. Beneficiarios ── */}
+            <AccordionSection
+              titulo="Beneficiarios"
+              descripcion="Beneficiarios de la póliza"
+              obligatorio={false}
+            >
+              {/* Error del array (ej. suma de % no da 100) — se mostraría
+                acá arriba para que el broker lo vea sin buscar. */}
+              {typeof errors.beneficiarios?.message === "string" && (
+                <div className="mb-3 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">
+                  {errors.beneficiarios.message}
+                </div>
+              )}
+              <div className="flex flex-col gap-3">
+                {beneficiarios.fields.map((f, i) => (
+                  <div
+                    key={f.id}
+                    // En celular: recuadro con título y botón de quitar arriba.
+                    className="grid grid-cols-1 gap-3 rounded-lg border border-neutral-200 bg-neutral-50/60 p-3 md:grid-cols-[1fr_1fr_120px_auto] md:rounded-none md:border-0 md:bg-transparent md:p-0"
+                  >
+                    <div className="flex items-center justify-between md:hidden">
+                      <span className="text-sm font-semibold text-neutral-700">
+                        Beneficiario {i + 1}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => beneficiarios.remove(i)}
+                        className="text-neutral-500 hover:text-red-600"
+                        aria-label={`Eliminar beneficiario ${i + 1}`}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                    <Input
+                      placeholder="Nombre"
+                      {...register(`beneficiarios.${i}.nombre`)}
+                    />
+                    <Input
+                      placeholder="Parentesco"
+                      {...register(`beneficiarios.${i}.parentesco`)}
+                    />
+                    <Input
+                      placeholder="% participación"
+                      type="number"
+                      min="0"
+                      max="100"
+                      step="0.01"
+                      {...register(`beneficiarios.${i}.porcentaje`)}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => beneficiarios.remove(i)}
+                      className="bg-brand-navy hover:bg-brand-navy-hover hidden h-10 w-10 items-center justify-center self-end rounded-full text-white md:flex"
+                      aria-label="Eliminar beneficiario"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                ))}
+                <BrandButton
+                  type="button"
+                  onClick={() =>
+                    beneficiarios.append({
+                      nombre: "",
+                      parentesco: "",
+                      porcentaje: null,
+                    })
+                  }
+                  tone="secondary"
+                  className="w-full sm:w-auto sm:self-start"
+                >
+                  <Plus className="mr-1 h-4 w-4" />
+                  Agregar beneficiario
+                </BrandButton>
+              </div>
+            </AccordionSection>
+          </>
+        )}
 
         {/* ── 7. Documentos ── */}
         <AccordionSection
