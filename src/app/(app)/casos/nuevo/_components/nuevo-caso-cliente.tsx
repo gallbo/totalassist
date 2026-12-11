@@ -635,12 +635,7 @@ export function NuevoCasoCliente({
             />
           </div>
           <div className="border-t border-neutral-100 pt-4">
-            {esGmm ? (
-              <p className="mb-3 text-xs text-neutral-500">
-                En Gastos Médicos Mayores el caso lleva una sola póliza. El
-                número de póliza se captura en la Sección I del cuestionario.
-              </p>
-            ) : (
+            {esGmm ? null : (
               <p className="mb-3 text-xs text-neutral-500">
                 Un caso es de un solo tipo de seguro, pero puede tener varias
                 pólizas del mismo siniestro. Agrega todas las que apliquen.

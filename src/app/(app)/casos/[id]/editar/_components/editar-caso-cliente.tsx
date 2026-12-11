@@ -239,7 +239,8 @@ export function EditarCasoCliente({
       await Promise.all(
         archivosPolizaEdit.map((item) => {
           if (!item.file) return Promise.resolve();
-          const polizaId = item.existenteId ?? idPorNumero.get(item.numero ?? null);
+          const polizaId =
+            item.existenteId ?? idPorNumero.get(item.numero ?? null);
           if (!polizaId) return Promise.resolve();
           const fd = new FormData();
           fd.append("archivo", item.file);
@@ -350,12 +351,7 @@ export function EditarCasoCliente({
           />
         </div>
         <div className="border-t border-neutral-100 pt-4">
-          {esGmm ? (
-            <p className="mb-3 text-xs text-neutral-500">
-              En Gastos Médicos Mayores el número de póliza se captura en la
-              Sección I del cuestionario.
-            </p>
-          ) : (
+          {esGmm ? null : (
             <p className="mb-3 text-xs text-neutral-500">
               Un caso es de un solo tipo de seguro, pero puede tener varias
               pólizas del mismo siniestro. Agrega todas las que apliquen.
