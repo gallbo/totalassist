@@ -36,6 +36,11 @@ import type {
 } from "@/lib/api/brokers";
 import { borrarArchivoCasoAction, subirArchivoCasoAction } from "../_actions";
 import { CompartirCasoModal } from "./compartir-caso-modal";
+import {
+  agruparSecciones,
+  debeMostrarPregunta,
+  type RespuestasCuestionario,
+} from "../../_components/cuestionario-secciones";
 
 const TAMANO_MAX = 10 * 1024 * 1024;
 
@@ -54,12 +59,44 @@ const ESTATUS_TONO: Record<number, string> = {
 export function CasoDetalleVista({
   caso,
   preguntas = [],
+  anteriores = [],
 }: {
   caso: CasoDetalle;
   preguntas?: CuestionarioPregunta[];
+  /** Respuestas del cuestionario anterior (casos de antes de dic-2026). */
+  anteriores?: CuestionarioPregunta[];
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+
+  // Cuestionario por secciones (Skipper mig 152): solo las preguntas que
+  // aplican con lo contestado; las secciones sin ninguna respuesta se omiten.
+  // Al final, lo contestado con el cuestionario anterior.
+  const respuestasCaso: RespuestasCuestionario = Object.fromEntries(
+    preguntas.map((p) => [p.pregunta_id, p.respuesta ?? ""]),
+  );
+  const seccionesCuestionario = [
+    ...agruparSecciones(
+      preguntas.filter((p) =>
+        debeMostrarPregunta(p, respuestasCaso, preguntas),
+      ),
+    )
+      .filter((s) => s.preguntas.some((p) => p.respuesta?.trim()))
+      .map((s) => ({
+        clave: `s${s.numero}`,
+        titulo: `Sección ${s.romano} · ${s.titulo}`,
+        preguntas: s.preguntas,
+      })),
+    ...(anteriores.length > 0
+      ? [
+          {
+            clave: "anterior",
+            titulo: "Cuestionario anterior",
+            preguntas: anteriores,
+          },
+        ]
+      : []),
+  ];
   const [borrandoId, setBorrandoId] = useState<number | null>(null);
   const [fileInputKey, setFileInputKey] = useState(0);
   const [descripcionArchivo, setDescripcionArchivo] = useState("");
@@ -262,34 +299,34 @@ export function CasoDetalleVista({
           </div>
         </div>
 
-        {preguntas.length > 0 ? (
+        {seccionesCuestionario.length > 0 ? (
           <div className="flex flex-col gap-4">
-            {[1, 2].map((seccion) => {
-              const delGrupo = preguntas.filter((p) => p.seccion === seccion);
-              if (delGrupo.length === 0) return null;
-              return (
-                <div key={seccion} className="flex flex-col gap-2">
-                  <h3 className="text-brand-navy/70 text-xs font-semibold tracking-wide uppercase">
-                    {seccion === 1
-                      ? "Sección I · Información del siniestro"
-                      : "Sección II · Detalles del siniestro"}
-                  </h3>
-                  <dl className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
-                    {delGrupo.map((p) => (
-                      <div
-                        key={p.pregunta_id}
-                        className="flex flex-col gap-0.5 border-b border-neutral-100 pb-2"
-                      >
-                        <dt className="text-xs text-neutral-600">{p.texto}</dt>
-                        <dd className="text-brand-navy text-sm font-medium">
-                          {p.respuesta?.trim() || "—"}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                </div>
-              );
-            })}
+            {seccionesCuestionario.map((s) => (
+              <div key={s.clave} className="flex flex-col gap-2">
+                <h3 className="text-brand-navy/70 text-xs font-semibold tracking-wide uppercase">
+                  {s.titulo}
+                </h3>
+                <dl className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
+                  {s.preguntas.map((p) => (
+                    <div
+                      key={p.pregunta_id}
+                      className={
+                        p.tipo === "texto_largo" || p.tipo === "aceptacion"
+                          ? "flex flex-col gap-0.5 border-b border-neutral-100 pb-2 sm:col-span-2"
+                          : "flex flex-col gap-0.5 border-b border-neutral-100 pb-2"
+                      }
+                    >
+                      <dt className="text-xs text-neutral-600">{p.texto}</dt>
+                      <dd className="text-brand-navy text-sm font-medium whitespace-pre-wrap">
+                        {p.tipo === "aceptacion" && p.respuesta === "Sí"
+                          ? "Sí, autorizado"
+                          : p.respuesta?.trim() || "—"}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            ))}
           </div>
         ) : (
           <p className="text-sm text-neutral-500">

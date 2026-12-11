@@ -50,7 +50,11 @@ export default async function EditarCasoPage({
       aseguradoras: bootstrap.aseguradoras,
       tiposSeguro: bootstrap.tipos_seguro,
       estados: bootstrap.estados,
-      preguntas: cuestionario.cuestionario,
+      // Caso registrado con el cuestionario anterior (Skipper mig 152): las
+      // preguntas nuevas son opcionales al editar (Skipper tampoco las exige).
+      preguntas: cuestionario.anterior?.length
+        ? cuestionario.cuestionario.map((p) => ({ ...p, obligatoria: false }))
+        : cuestionario.cuestionario,
     };
   } catch (error) {
     if (error instanceof ApiError) {

@@ -25,6 +25,7 @@ export default async function CasoDetallePage({
 
   let caso: CasoDetalle | null = null;
   let preguntas: CuestionarioPregunta[] = [];
+  let anteriores: CuestionarioPregunta[] = [];
   try {
     const [casoData, cuestionario] = await Promise.all([
       brokerApi.getCaso(token, casoId),
@@ -33,6 +34,7 @@ export default async function CasoDetallePage({
     ]);
     caso = casoData;
     preguntas = cuestionario?.cuestionario ?? [];
+    anteriores = cuestionario?.anterior ?? [];
   } catch (error) {
     if (error instanceof ApiError) {
       if (error.status === 401) redirect("/login");
@@ -52,7 +54,11 @@ export default async function CasoDetallePage({
 
   return (
     <PageCard>
-      <CasoDetalleVista caso={caso} preguntas={preguntas} />
+      <CasoDetalleVista
+        caso={caso}
+        preguntas={preguntas}
+        anteriores={anteriores}
+      />
     </PageCard>
   );
 }

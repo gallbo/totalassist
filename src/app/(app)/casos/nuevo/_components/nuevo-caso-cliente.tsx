@@ -317,7 +317,7 @@ export function NuevoCasoCliente({
     // no queremos enviar el número de días residual — sería inconsistente.
     const cuestionarioPayload: Record<string, string> = {};
     for (const p of preguntas) {
-      if (!debeMostrarPregunta(p, respuestas)) continue;
+      if (!debeMostrarPregunta(p, respuestas, preguntas)) continue;
       const valor = respuestas[p.pregunta_id]?.trim();
       if (valor) cuestionarioPayload[String(p.pregunta_id)] = valor;
     }

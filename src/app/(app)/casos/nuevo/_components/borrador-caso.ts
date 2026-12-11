@@ -26,7 +26,9 @@ import type { RespuestasCuestionario } from "../../_components/cuestionario-secc
  */
 
 const CLAVE_BORRADOR = "totalassist:borrador-caso-nuevo";
-const VERSION_BORRADOR = 1;
+// 2: cuestionarios nuevos (Skipper mig 152, dic-2026); los borradores con
+// las preguntas anteriores se descartan.
+const VERSION_BORRADOR = 2;
 
 type BorradorPayload = {
   version: number;

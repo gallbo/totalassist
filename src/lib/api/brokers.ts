@@ -382,7 +382,7 @@ export type RegistrarCasoInput = {
   contactos_atencion?: CasoContactoAtencion[];
   beneficiarios?: CasoBeneficiario[];
   // Respuestas del cuestionario del siniestro { pregunta_id: respuesta }.
-  // Obligatorio al crear: Skipper valida Sección I completa + al menos 1 de Sección II.
+  // Obligatorio al crear: Skipper exige las obligatorias que se ven (mig 152).
   cuestionario?: Record<string, string>;
 };
 
@@ -395,21 +395,40 @@ export type CuestionarioTipoPregunta =
   | "fecha"
   | "numero"
   | "texto"
-  | "texto_largo";
+  | "texto_largo"
+  // Skipper, migración 152 (dic-2026):
+  | "radio"
+  | "multiple"
+  | "hora"
+  | "aceptacion"
+  | "telefono"
+  | "correo";
 
 export type CuestionarioPregunta = {
   pregunta_id: number;
+  /** Identificador estable; las dependencias se ligan por clave (mig 152). */
+  clave?: string | null;
   texto: string;
+  /** Texto de apoyo debajo de la pregunta. */
+  ayuda?: string | null;
   tipo: CuestionarioTipoPregunta;
   opciones: string[];
-  // Sección I = obligatorias del formato; Sección II = al menos una contestada.
   seccion: number;
+  seccion_titulo?: string | null;
   obligatoria: boolean;
+  /** Solo se muestra si la respuesta de `depende_clave` es (o con negado, NO es) uno de estos valores. */
+  depende_clave?: string | null;
+  depende_valores?: string[];
+  depende_negado?: boolean;
   respuesta: string | null;
+  /** Pregunta del cuestionario anterior (ya desactivada) con respuesta. */
+  historica?: boolean;
 };
 
 export type CuestionarioCaso = {
   cuestionario: CuestionarioPregunta[];
+  /** Respuestas del cuestionario anterior (casos registrados antes de dic-2026). */
+  anterior?: CuestionarioPregunta[];
 };
 
 export type RegistrarCasoResponse = {
