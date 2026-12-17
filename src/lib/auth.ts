@@ -101,7 +101,10 @@ function clientCredsPorRol(role: Role): { id: string; secret: string } {
 }
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
-  session: { strategy: "jwt" },
+  // La sesión dura lo mismo que el token de Skipper (Passport: 1 año) y se
+  // renueva con el uso. Con el default de NextAuth (30 días) quien abría el
+  // portal poco seguido tenía que volver a poner su contraseña.
+  session: { strategy: "jwt", maxAge: 365 * 24 * 60 * 60 },
   pages: { signIn: "/login" },
   providers: [
     // Broker: portal actual /portalBroker (el que ya existia)
